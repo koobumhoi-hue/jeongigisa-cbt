@@ -1,4 +1,4 @@
-// 아이패드 애플펜슬(ProMotion·필압·팜리젝션·Split View 리사이즈) 최적화 계산 연습장
+// 아이패드 애플펜슬 전용(손바닥 팜리젝션 100% + 확대 완전 차단) 계산 연습장
 class Scratchpad {
   constructor(canvasId, wrapId) {
     this.canvas = document.getElementById(canvasId);
@@ -8,16 +8,19 @@ class Scratchpad {
     this.strokes = [];
     this.activeStroke = null;
     this.activePointerId = null;
+    this.lastPenTime = 0;
 
-    this.currentColor = 'ink'; // 'ink' adapts to light/dark theme automatically
+    this.currentColor = 'ink';
     this.isEraser = false;
     this.autoClear = true;
-    // 'auto': switches to pen-only once Apple Pencil is detected; 'pen': pen only; 'all': pen+touch+mouse
-    this.penMode = 'auto';
-    this.penDetected = false;
+
+    // 아이패드/터치 기기에서는 처음부터 무조건 '펜슬만 필기(손바닥 무시)'가 기본값!
+    // (PC 마우스는 pointerType === 'mouse' 이므로 항상 정상 작동)
+    this.penOnly = true;
 
     this.initCanvasSize();
     this.bindEvents();
+    this.updatePenModeButton();
   }
 
   getThemeInkColor() {
@@ -52,15 +55,18 @@ class Scratchpad {
 
   shouldAcceptPointer(e) {
     if (e.pointerType === 'pen') {
-      if (!this.penDetected) {
-        this.penDetected = true;
-        this.updatePenModeButton();
-      }
+      this.lastPenTime = performance.now();
       return true;
     }
-    if (this.penMode === 'pen') return false;
-    if (this.penMode === 'auto' && this.penDetected) return false;
-    return true;
+    if (e.pointerType === 'mouse') {
+      return true;
+    }
+    // pointerType === 'touch' (손바닥 또는 손가락)
+    return !this.penOnly;
+  }
+
+  isPenActiveRecently() {
+    return this.activePointerId !== null || (performance.now() - this.lastPenTime < 550);
   }
 
   getPoint(e) {
@@ -74,25 +80,46 @@ class Scratchpad {
   }
 
   bindEvents() {
-    // Prevent iOS Safari magnifier / callout / bounce on canvas
-    this.canvas.addEventListener('touchstart', (e) => {
-      if (this.penMode === 'all' || !this.penDetected) {
+    // 연습장 위에서는 손바닥 멀티터치·더블탭 확대·스크롤 바운스를 무조건 차단
+    const blockCanvasTouch = (e) => {
+      if (e.touches && e.touches.length > 1) {
         e.preventDefault();
+        return;
+      }
+      if (this.penOnly && e.changedTouches && e.changedTouches[0]) {
+        if (e.changedTouches[0].touchType !== 'stylus') {
+          e.preventDefault();
+        }
+      }
+    };
+
+    this.wrap.addEventListener('touchstart', (e) => {
+      if (e.target === this.canvas || e.target === this.wrap) {
+        blockCanvasTouch(e);
       }
     }, { passive: false });
 
+    this.wrap.addEventListener('touchmove', (e) => {
+      blockCanvasTouch(e);
+    }, { passive: false });
+
     this.canvas.addEventListener('pointerdown', (e) => {
-      if (!this.shouldAcceptPointer(e)) return;
+      if (!this.shouldAcceptPointer(e)) {
+        e.preventDefault();
+        return;
+      }
       if (this.activePointerId !== null) return;
       e.preventDefault();
-      this.canvas.setPointerCapture(e.pointerId);
+      try {
+        this.canvas.setPointerCapture(e.pointerId);
+      } catch {}
       this.activePointerId = e.pointerId;
 
       const pt = this.getPoint(e);
       this.activeStroke = {
         color: this.currentColor,
         isEraser: this.isEraser,
-        baseWidth: this.isEraser ? 22 : 2.3,
+        baseWidth: this.isEraser ? 24 : 2.3,
         points: [pt]
       };
       this.strokes.push(this.activeStroke);
@@ -100,6 +127,7 @@ class Scratchpad {
     });
 
     this.canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'pen') this.lastPenTime = performance.now();
       if (e.pointerId !== this.activePointerId || !this.activeStroke) return;
       e.preventDefault();
 
@@ -110,13 +138,14 @@ class Scratchpad {
         const prev = pts[pts.length - 1];
         const dx = pt.x - prev.x;
         const dy = pt.y - prev.y;
-        if (dx * dx + dy * dy < 0.6) continue;
+        if (dx * dx + dy * dy < 0.5) continue;
         pts.push(pt);
         this.drawSegment(this.activeStroke, pts.length - 1);
       }
     });
 
     const finishStroke = (e) => {
+      if (e.pointerType === 'pen') this.lastPenTime = performance.now();
       if (e.pointerId !== this.activePointerId) return;
       this.activeStroke = null;
       this.activePointerId = null;
@@ -171,9 +200,7 @@ class Scratchpad {
 
     const penOnlyBtn = document.getElementById('pencil-only-btn');
     penOnlyBtn.addEventListener('click', () => {
-      const order = ['auto', 'pen', 'all'];
-      const next = order[(order.indexOf(this.penMode) + 1) % order.length];
-      this.penMode = next;
+      this.penOnly = !this.penOnly;
       this.updatePenModeButton();
     });
   }
@@ -181,14 +208,11 @@ class Scratchpad {
   updatePenModeButton() {
     const btn = document.getElementById('pencil-only-btn');
     if (!btn) return;
-    if (this.penMode === 'auto') {
-      btn.textContent = this.penDetected ? '✏️ 펜슬전용: 자동(켬)' : '✏️ 펜슬전용: 자동';
-      btn.classList.toggle('active', this.penDetected);
-    } else if (this.penMode === 'pen') {
-      btn.textContent = '✏️ 펜슬만 허용';
+    if (this.penOnly) {
+      btn.textContent = '✏️ 연습장: 펜슬만';
       btn.classList.add('active');
     } else {
-      btn.textContent = '👆 손가락+펜슬';
+      btn.textContent = '👆 연습장: 손+펜슬';
       btn.classList.remove('active');
     }
   }

@@ -49,6 +49,14 @@
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input, textarea {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 html, body {
@@ -58,7 +66,9 @@ html, body {
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
   min-height: 100dvh;
-  overscroll-behavior-y: none;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
 }
 
 button, select, input {
@@ -215,6 +225,31 @@ button {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   font-weight: 600;
+}
+
+/* Fixed Split-Screen iPad Layout on Landscape (>= 961px) so scratchpad never moves or bounces */
+@media (min-width: 961px) {
+  .app-shell.lock-split {
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .app-shell.lock-split .workspace:not(.pad-bottom):not(.pad-hidden) {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .app-shell.lock-split .workspace:not(.pad-bottom):not(.pad-hidden) > #card-past,
+  .app-shell.lock-split .workspace:not(.pad-bottom):not(.pad-hidden) > #card-dynamic {
+    height: 100%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+  .app-shell.lock-split .workspace:not(.pad-bottom):not(.pad-hidden) > .scratchpad-card {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
 }
 
 /* Workspace Grid */
@@ -695,7 +730,8 @@ button {
   display: flex;
   flex-direction: column;
   padding: 14px;
-  min-height: 460px;
+  min-height: 440px;
+  touch-action: none;
 }
 
 .pad-toolbar {
@@ -885,6 +921,18 @@ button {
   background: var(--success-bg);
   color: var(--success);
   text-decoration: line-through;
+}
+
+.icon-btn.locked {
+  background: #1e293b;
+  border-color: #1e293b;
+  color: #fde047;
+}
+
+[data-theme="dark"] .icon-btn.locked {
+  background: #eab308;
+  border-color: #eab308;
+  color: #0f172a;
 }
 
 .hidden {

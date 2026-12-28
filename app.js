@@ -38,6 +38,7 @@
     return {
       theme: 'light',
       padLayout: 'right',
+      palmLockAll: false, // true면 버튼 클릭도 애플펜슬로만 가능(손바닥 오터치 100% 차단)
       pastSubmode: 'solve', // 'solve' | 'mundap'
       examScope: '7y',
       randomOrder: true,
@@ -88,11 +89,71 @@
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker.register('./sw.js').then((reg) => {
+        reg.update().catch(() => {});
+      }).catch(() => {});
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!refreshing) {
+          refreshing = true;
+          window.location.reload();
+        }
+      });
     });
   }
 
   const pad = new Scratchpad('scratch-canvas', 'canvas-wrap');
+
+  // =========================================================================
+  // iPadOS Safari 확대(핀치 줌·더블탭 줌) 완전 차단 & 손바닥 오터치 방지 가드
+  // =========================================================================
+  document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('gestureend', (e) => e.preventDefault(), { passive: false });
+
+  document.addEventListener('touchmove', (e) => {
+    if (e.touches && e.touches.length > 1) {
+      e.preventDefault();
+    }
+  }, { passive: false });
+
+  let lastTouchEndTime = 0;
+  document.addEventListener('touchend', (e) => {
+    const now = Date.now();
+    if (now - lastTouchEndTime <= 300) {
+      if (!e.target.closest('button, select, input, label')) {
+        e.preventDefault();
+      }
+    }
+    lastTouchEndTime = now;
+  }, { passive: false });
+
+  // 최근 입력 포인터 종류 추적 ('pen' | 'touch' | 'mouse')
+  let lastPointerType = 'mouse';
+  document.addEventListener('pointerdown', (e) => {
+    lastPointerType = e.pointerType || 'mouse';
+  }, true);
+  document.addEventListener('touchstart', (e) => {
+    if (e.changedTouches && e.changedTouches[0]) {
+      if (e.changedTouches[0].touchType === 'stylus') {
+        lastPointerType = 'pen';
+      } else if (e.changedTouches[0].touchType === 'direct') {
+        lastPointerType = 'touch';
+      }
+    }
+  }, { capture: true, passive: true });
+
+  // 1) 펜슬로 필기하는 도중 손바닥이 옆 버튼을 누르는 오작동 차단
+  // 2) '🔒 전체 펜슬만' 잠금 시 손가락/손바닥 버튼 클릭을 무시(#palm-lock-btn 제외)
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#palm-lock-btn')) return;
+    if (lastPointerType === 'touch') {
+      if (state.palmLockAll || pad.isPenActiveRecently()) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }
+  }, true);
 
   let currentView = 'past'; // 'past' | 'cbt' | 'ox' | 'theory' | 'wrong' | 'stats'
   let currentSubj = 'all';
@@ -128,6 +189,24 @@
     pad.redraw();
   }
 
+  function applyPalmLockUI() {
+    const btn = document.getElementById('palm-lock-btn');
+    if (!btn) return;
+    if (state.palmLockAll) {
+      btn.textContent = '🔒 전체: 펜슬만 클릭';
+      btn.classList.add('locked');
+    } else {
+      btn.textContent = '🖐️ 버튼: 손+펜슬';
+      btn.classList.remove('locked');
+    }
+  }
+
+  function syncShellLock() {
+    const shell = document.querySelector('.app-shell');
+    const inSplitWorkspace = (currentView === 'past' || currentView === 'cbt' || currentView === 'ox') && state.padLayout === 'right';
+    shell.classList.toggle('lock-split', inSplitWorkspace);
+  }
+
   function applyPadLayout() {
     const ws = document.getElementById('view-workspace');
     ws.classList.remove('pad-bottom', 'pad-hidden');
@@ -141,6 +220,7 @@
       ws.classList.add('pad-hidden');
       btn.textContent = '🖊️ 연습장: 숨김';
     }
+    syncShellLock();
     requestAnimationFrame(() => pad.redraw());
   }
 
@@ -758,6 +838,7 @@
     document.getElementById('view-stats').classList.toggle('hidden', view !== 'stats');
     document.getElementById('subject-bar').classList.toggle('hidden', view === 'ox' || view === 'stats');
     document.getElementById('layout-btn').classList.toggle('hidden', !inWorkspace);
+    syncShellLock();
 
     if (view === 'past') {
       rebuildPastDeck(specificPastQ ? specificPastQ.id : (currentPastQ ? currentPastQ.id : null));
@@ -969,6 +1050,12 @@
     applyTheme();
   });
 
+  document.getElementById('palm-lock-btn').addEventListener('click', () => {
+    state.palmLockAll = !state.palmLockAll;
+    saveState();
+    applyPalmLockUI();
+  });
+
   document.getElementById('layout-btn').addEventListener('click', () => {
     const order = ['right', 'bottom', 'hidden'];
     state.padLayout = order[(order.indexOf(state.padLayout) + 1) % order.length];
@@ -978,6 +1065,7 @@
 
   // Boot
   applyTheme();
+  applyPalmLockUI();
   applyPadLayout();
   syncPastControlStates();
   rebuildPastDeck();
