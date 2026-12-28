@@ -2,16 +2,17 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
+  <meta name="robots" content="noindex, nofollow" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="전기기사CBT" />
+  <meta name="apple-mobile-web-app-title" content="전기기사7개년" />
   <meta name="theme-color" content="#2563eb" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icon.svg" />
   <link rel="stylesheet" href="./styles.css" />
-  <title>전기기사 필기 동적 CBT & 공식노트</title>
+  <title>전기기사 필기 7개년 기출 문답·소거 & 애플펜슬 CBT</title>
 </head>
 <body>
   <div class="app-shell">
@@ -19,51 +20,130 @@
     <header class="topbar">
       <div class="brand">
         <span class="brand-icon">⚡</span>
-        <span>전기기사 필기 CBT</span>
+        <span>전기기사 7개년 CBT</span>
       </div>
 
       <nav class="mode-nav" aria-label="학습 모드 전환">
-        <button class="mode-btn active" data-view="cbt">✍️ 동적 문제풀이</button>
-        <button class="mode-btn" data-view="theory">📖 핵심 이론·공식</button>
-        <button class="mode-btn" data-view="ox">⚡ KEC 1분 OX</button>
+        <button class="mode-btn active" data-view="past">📚 7개년 기출</button>
+        <button class="mode-btn" data-view="cbt">🔢 필수계산 변형</button>
+        <button class="mode-btn" data-view="ox">⚡ KEC OX</button>
+        <button class="mode-btn" data-view="theory">📖 공식집</button>
         <button class="mode-btn" data-view="wrong">
-          📌 오답·북마크 <span id="wrong-badge" class="badge-pill hidden">0</span>
+          📌 오답 <span id="wrong-badge" class="badge-pill hidden">0</span>
         </button>
+        <button class="mode-btn" data-view="stats">📊 진도·소거</button>
       </nav>
 
       <div class="top-actions">
-        <button id="layout-btn" class="icon-btn" title="연습장 배치 변경">🖊️ 연습장: 우측</button>
+        <button id="layout-btn" class="icon-btn" title="애플펜슬 연습장 배치 변경">🖊️ 연습장: 우측</button>
         <button id="theme-btn" class="icon-btn" title="다크 모드 전환">🌙</button>
       </div>
     </header>
 
-    <!-- Subject Filter Bar -->
+    <!-- Subject Filter Bar (Ordered per DCInside 400716 Recommended Study Order!) -->
     <div id="subject-bar" class="subject-bar">
       <div class="subject-pills" id="subject-pills">
-        <button class="subj-btn active" data-subj="all">5과목 전체</button>
-        <button class="subj-btn" data-subj="em">1. 전자기학</button>
-        <button class="subj-btn" data-subj="power">2. 전력공학</button>
-        <button class="subj-btn" data-subj="machine">3. 전기기기</button>
-        <button class="subj-btn" data-subj="circuit">4. 회로·제어</button>
-        <button class="subj-btn" data-subj="kec">5. KEC 규정</button>
+        <button class="subj-btn active" data-subj="all">전 과목</button>
+        <button class="subj-btn" data-subj="circuit">① 회로·제어 (70+)</button>
+        <button class="subj-btn" data-subj="power">② 전력공학 (80+)</button>
+        <button class="subj-btn" data-subj="machine">③ 전기기기 (60+)</button>
+        <button class="subj-btn" data-subj="em">④ 전자기학 (면과락)</button>
+        <button class="subj-btn" data-subj="kec">⑤ KEC 규정 (85+)</button>
       </div>
-      <div id="stats-chip" class="stats-chip">오늘 정답률: 0 / 0 (0%)</div>
+      <div id="stats-chip" class="stats-chip">남은 기출: 0문항</div>
     </div>
 
-    <!-- Main CBT + Apple Pencil Scratchpad View -->
-    <main id="view-cbt" class="workspace">
-      <!-- Left: Dynamic Problem Card -->
-      <section class="card">
+    <!-- Main Study Workspace (Left: Past Exam OR Dynamic Calc | Right/Bottom: Apple Pencil Scratchpad) -->
+    <main id="view-workspace" class="workspace">
+      <!-- 1) 7-Year Past Exam Card -->
+      <section id="card-past" class="card">
+        <!-- Past Exam Filter & Sub-mode Controls -->
+        <div class="past-filter-bar">
+          <div class="submode-switch" role="tablist">
+            <button id="submode-solve" class="submode-btn active">🎯 실전 풀기</button>
+            <button id="submode-mundap" class="submode-btn">🖍️ 문답 1회독 (정답 형광펜)</button>
+          </div>
+
+          <div class="filter-controls">
+            <select id="exam-scope-select" class="select-box" aria-label="기출 연도 및 회차 선택">
+              <option value="7y">최신 7개년 전체 (2020~2026 · 20회차)</option>
+              <option value="cbt_recent">🔥 최신 CBT 복원 집중 (2025~2026 · 5회차)</option>
+              <option value="cbt_all">💻 CBT 전환 후 복원 전체 (2022.3~2026.2 · 12회차)</option>
+              <option value="8y">8개년 전체 (2019~2026 · 23회차 2,300제)</option>
+              <optgroup label="── 개별 회차 선택 (1~100번 모의/순차) ──" id="exam-optgroup"></optgroup>
+            </select>
+
+            <button id="order-btn" class="chip-toggle active" title="랜덤 추출 또는 번호순 전환">🔀 랜덤</button>
+            <button id="shuffle-choices-btn" class="chip-toggle active" title="번호로 답 외움 방지용 보기 순서 섞기">선지셔플 ON</button>
+            <button id="hide-prekec-btn" class="chip-toggle active" title="2020년 이전 폐지된 구 판단기준 법규 문제 자동 제외">구법규 제외 ON</button>
+          </div>
+
+          <div class="search-row">
+            <input id="search-input" type="search" class="search-input" placeholder="기출 키워드 검색 (예: 섹셔널라이저, 부흐홀츠, 루스, 페란티, 단권변압기...)" />
+            <span id="pool-counter" class="pool-counter">남은 문제 0 / 0</span>
+          </div>
+        </div>
+
+        <!-- Active Past Exam Question Display -->
+        <div id="past-empty-msg" class="empty-box hidden"></div>
+
+        <div id="past-q-container" class="problem-body">
+          <div class="problem-header">
+            <div class="tag-group">
+              <span id="past-exam-tag" class="exam-badge">2026년 2회 (CBT)</span>
+              <span id="past-subj-tag" class="subj-tag">회로·제어</span>
+              <span id="past-qnum-tag" class="level-tag">61번</span>
+              <span id="past-prekec-warn" class="warn-badge hidden">⚠️ 구 판단기준(KEC 이전)</span>
+            </div>
+            <div class="problem-controls">
+              <button id="past-prev-btn" class="btn-secondary">◀ 이전</button>
+              <button id="past-bookmark-btn" class="btn-secondary">☆ 오답노트</button>
+              <button id="past-elim-btn" class="btn-elim" title="완벽히 외운 문제를 X표 쳐서 다음 회독부터 제외합니다">❌ 완벽암기 소거</button>
+              <button id="past-next-btn" class="btn-primary">다음 ▶</button>
+            </div>
+          </div>
+
+          <p id="past-q-text" class="question-text"></p>
+          <div id="past-q-images" class="q-img-list hidden"></div>
+
+          <div id="past-choices-grid" class="choices-grid"></div>
+
+          <!-- Mun-dap Quick Bar (Visible in Mun-dap mode before expanding full explanation) -->
+          <div id="mundap-bar" class="mundap-bar hidden">
+            <button id="mundap-toggle-exp-btn" class="btn-secondary">📖 해설 펼치기 / 접기</button>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button id="mundap-elim-next-btn" class="btn-elim">❌ 외웠음! 소거하고 다음 ▶</button>
+              <button id="mundap-next-btn" class="btn-primary">눈에 익혔음 · 다음 문제 ▶</button>
+            </div>
+          </div>
+
+          <!-- Past Exam Official Explanation -->
+          <div id="past-solution-box" class="solution-box hidden">
+            <div class="solution-banner">
+              <span id="past-solution-status" class="status-label"></span>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button id="past-sol-elim-btn" class="btn-elim">❌ 완벽암기 소거 후 다음</button>
+                <button id="past-sol-next-btn" class="btn-primary">다음 문제 ▶</button>
+              </div>
+            </div>
+            <pre id="past-solution-exp" class="formula-pre"></pre>
+            <div id="past-exp-images" class="q-img-list hidden"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2) Dynamic Number-Changing Calculation & KEC OX Card -->
+      <section id="card-dynamic" class="card hidden">
         <div class="problem-header">
           <div class="tag-group">
             <span id="q-subj-tag" class="subj-tag">회로·제어</span>
-            <span id="q-topic-tag" class="level-tag">테브난 정리</span>
+            <span id="q-topic-tag" class="level-tag">루스 안정도</span>
           </div>
           <div class="problem-controls">
-            <button id="bookmark-btn" class="btn-secondary" title="북마크에 저장">☆ 저장</button>
+            <button id="bookmark-btn" class="btn-secondary">☆ 저장</button>
             <button id="hint-btn" class="btn-secondary">💡 공식 힌트</button>
-            <button id="same-type-btn" class="btn-secondary">같은 유형 숫자만 변경 ↻</button>
-            <button id="next-q-btn" class="btn-primary">새 문제 →</button>
+            <button id="same-type-btn" class="btn-secondary">숫자만 변경 ↻</button>
+            <button id="next-q-btn" class="btn-primary">새 유형 →</button>
           </div>
         </div>
 
@@ -73,22 +153,19 @@
             <div id="q-diagram" class="diagram-box hidden"></div>
           </div>
 
-          <!-- Pre-solve Formula Hint for Theory Learners -->
           <div id="hint-drawer" class="hint-drawer hidden">
-            <div class="hint-title">📖 적용 공식 & 개념 힌트 (연습장에 대입해 보세요!)</div>
+            <div class="hint-title">📖 적용 공식 & 개념 힌트 (우측 연습장에 대입해 보세요!)</div>
             <div id="hint-content"></div>
           </div>
 
-          <!-- Multiple Choice / OX Buttons -->
           <div id="choices-grid" class="choices-grid"></div>
 
-          <!-- Step-by-Step Explanation -->
           <div id="solution-box" class="solution-box hidden">
             <div class="solution-banner">
               <span id="solution-status" class="status-label"></span>
               <div style="display:flex; gap:6px;">
-                <button id="sol-retry-btn" class="btn-secondary">이 공식 숫자 바꿔 한 번 더 ↻</button>
-                <button id="sol-next-btn" class="btn-primary">다음 문제 →</button>
+                <button id="sol-retry-btn" class="btn-secondary">숫자 바꿔 한 번 더 ↻</button>
+                <button id="sol-next-btn" class="btn-primary">다음 유형 →</button>
               </div>
             </div>
             <pre id="solution-formula" class="formula-pre"></pre>
@@ -105,19 +182,19 @@
             <button class="color-dot" data-color="#2563eb" style="background:#2563eb;" title="파란 펜"></button>
             <button class="color-dot" data-color="#dc2626" style="background:#dc2626;" title="빨간 펜"></button>
             <button id="eraser-btn" class="pad-btn">지우개</button>
-            <button id="undo-btn" class="pad-btn">↩ 실행취소</button>
+            <button id="undo-btn" class="pad-btn">↩ 취소</button>
           </div>
           <div class="pad-tools-right">
             <button id="pencil-only-btn" class="pad-btn" title="켜면 손바닥 터치를 무시하고 애플펜슬만 인식합니다">✏️ 펜슬전용: 자동</button>
             <button id="grid-toggle-btn" class="pad-btn active">모눈</button>
             <button id="auto-clear-btn" class="pad-btn active" title="새 문제로 넘어갈 때 연습장 자동 지우기">자동지움</button>
-            <button id="clear-pad-btn" class="pad-btn">전체 지우기</button>
+            <button id="clear-pad-btn" class="pad-btn">비우기</button>
           </div>
         </div>
 
         <div id="canvas-wrap" class="canvas-wrap grid-bg">
           <canvas id="scratch-canvas"></canvas>
-          <span class="canvas-watermark">애플펜슬 또는 손가락으로 공식을 적으며 계산하세요</span>
+          <span class="canvas-watermark">애플펜슬 계산 연습장 (손바닥 팜리젝션 지원)</span>
         </div>
       </section>
     </main>
@@ -125,9 +202,9 @@
     <!-- Theory & Formula Summary View -->
     <main id="view-theory" class="single-pane hidden">
       <div class="card" style="padding:14px 18px;">
-        <strong>📖 필기 5과목 핵심 이론 & 공식 요약집</strong>
+        <strong>📖 필기 5과목 필수 빈출 공식 요약집 (29개 핵심 테마)</strong>
         <span style="color:var(--text-muted); font-size:13.5px; margin-left:8px;">
-          이론 1회독 중 꼭 외워야 할 핵심 공식입니다. 각 카드의 버튼을 누르면 해당 공식의 숫자 변형 문제를 바로 연습할 수 있습니다.
+          전기갤 공지글 권장 순서(회로·제어 → 전력 → 기기 → 자기학 → KEC)대로 정리된 필수 공식입니다.
         </span>
       </div>
       <div id="theory-grid" class="theory-grid"></div>
@@ -137,17 +214,49 @@
     <main id="view-wrong" class="single-pane hidden">
       <div class="card" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:14px 18px;">
         <div>
-          <strong>📌 오답노트 & 저장한 문제</strong>
+          <strong>📌 오답노트 & 별표(☆) 저장 문항</strong>
           <span style="color:var(--text-muted); font-size:13.5px; margin-left:8px;">
-            틀렸거나 별표(☆)로 저장한 유형입니다. '숫자 바꿔 다시 풀기'로 완벽히 이해했는지 점검하세요.
+            실전에서 틀렸거나 저장한 7개년 기출문제와 필수 계산 유형을 모아 반복 복습합니다.
           </span>
         </div>
-        <button id="clear-wrong-btn" class="btn-secondary">기록 비우기</button>
+        <button id="clear-wrong-btn" class="btn-secondary">오답노트 전체 비우기</button>
       </div>
       <div id="wrong-list" style="display:flex; flex-direction:column; gap:12px;"></div>
     </main>
+
+    <!-- 3-2-1-5 Progress, Subject Target Scores & X-Elimination Manager View -->
+    <main id="view-stats" class="single-pane hidden">
+      <div class="card">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
+          <div>
+            <h2 style="margin:0; font-size:18px;">📊 과목별 목표 점수 & X표 영구 소거 현황</h2>
+            <p style="margin:4px 0 0; font-size:13.5px; color:var(--text-muted);">
+              전기갤 공지글 전략: 장기기억에 들어온 문제는 <strong>❌ 완벽암기 소거</strong>로 지워나가며 남은 문제만 빠르게 회독하세요.
+            </p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="export-data-btn" class="btn-secondary">💾 학습기록 백업 저장</button>
+            <label class="btn-secondary" style="display:inline-flex; align-items:center; cursor:pointer;">
+              📂 백업 불러오기
+              <input id="import-data-input" type="file" accept="application/json" class="hidden" />
+            </label>
+            <button id="reset-elim-btn" class="btn-secondary">소거 목록 초기화</button>
+          </div>
+        </div>
+        <div id="subj-progress-grid" class="theory-grid"></div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0 0 6px; font-size:18px;">🗓️ 3-2-1-5 단기합격(35일) 회독 체크리스트</h2>
+        <p style="margin:0 0 14px; font-size:13.5px; color:var(--text-muted);">
+          1순환(과목당 3일=15일) → 2순환(과목당 2일=10일) → 3순환(과목당 1일=5일) → 파이널(전과목+복원 5일). 터치하여 완료 표시하세요.
+        </p>
+        <div id="schedule-grid" class="schedule-grid"></div>
+      </div>
+    </main>
   </div>
 
+  <script src="./past_exams_db.js"></script>
   <script src="./data.js"></script>
   <script src="./scratchpad.js"></script>
   <script src="./app.js"></script>

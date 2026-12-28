@@ -699,6 +699,142 @@ const GENERATORS = [
       };
     }
   },
+  {
+    id: 'ck_routh',
+    subj: 'circuit',
+    topic: '루스(Routh) 안정도 판별법 [필수계산]',
+    theoryTitle: '3차 특성방정식 루스(Routh) 안정 조건',
+    theoryFormula: 's³ + a₂s² + a₁s + K = 0 이 안정하기 위한 조건:\n① 모든 계수가 양수(> 0)이고 누락된 항이 없을 것  ⇒  K > 0\n② (내항의 곱) > (외항의 곱)  ⇒  a₂ · a₁ > 1 · K\n∴ 0 < K < a₁ · a₂',
+    theoryDesc: '전기갤 공지글 필수 빈출 계산! 3차식은 루스 표를 끝까지 그릴 필요 없이 "0 < 상수항 K < (가운데 두 계수의 곱)" 공식으로 5초 컷 가능합니다.',
+    hint: '3차식 s³ + a₂s² + a₁s + K = 0 의 안정 범위: 0 < K < (a₂ × a₁)',
+    gen() {
+      const a2 = pick([2, 3, 4, 5, 6, 8]);
+      const a1 = pick([3, 4, 5, 6, 7, 10]);
+      const prod = a2 * a1;
+      const correctStr = `0 < K < ${prod}`;
+      const { choices, answerIdx } = buildTextChoices(correctStr, [
+        `0 < K < ${a2 + a1}`,
+        `K > ${prod}`,
+        `0 < K < ${prod * 2}`,
+        `- ${prod} < K < ${prod}`
+      ]);
+      return {
+        type: 'mcq',
+        text: `제어계의 특성방정식이 s³ + ${a2}s² + ${a1}s + K = 0 으로 주어질 때, 이 제어계가 안정하기 위한 이득 K의 범위는?`,
+        choices,
+        answerIdx,
+        formula: `루스 표 1열: 1, ${a2}, (${a2}×${a1} - K)/${a2}, K\n모든 1열 원소가 양수여야 하므로:\n① K > 0\n② ${a2} × ${a1} - K > 0  ⇒  K < ${prod}\n∴ 0 < K < ${prod}`,
+        tip: `3차 특성방정식(최고차항 계수 1)은 "내항의 곱(${a2}×${a1}=${prod}) > 외항의 곱(1×K)"만 외우면 5초 만에 풀립니다!`
+      };
+    }
+  },
+  {
+    id: 'ck_harmonics',
+    subj: 'circuit',
+    topic: 'RL 직렬 고조파 전류 실효값 [필수계산]',
+    theoryTitle: '비정현파(고조파) RL 직렬회로 전류 실효값',
+    theoryFormula: '전압 v(t) = V₀ + √2 V₁ sin(ωt) + √2 V₃ sin(3ωt) + ...\n· 제n고조파 리액턴스: Xn = n · ωL (주파수에 비례해 n배 커짐!)\n· 제n고조파 전류 실효값: In = Vn / √(R² + (n·ωL)²)\n· 합성 전류 실효값: I = √(I₀² + I₁² + I₃² + ...)',
+    theoryDesc: '전기갤 공지글 필수 빈출 계산! sin 앞의 최대값(Vm)을 √2로 나누어 실효값으로 바꾼 뒤, 제3고조파에서는 리액턴스 ωL에 반드시 3을 곱해야 합니다!',
+    hint: '① 각 고조파 전압 최대값을 √2로 나눠 실효값 V₁, V₃ 구하기 ② 제3고조파 리액턴스는 3×ωL! ③ I = √(I₁² + I₃²)',
+    gen() {
+      // Pick R and wL so both (R, wL) and (R, 3*wL) or clean numbers work cleanly
+      const cases = [
+        { r: 4, wl: 1, v1: 100, v3: 50 },  // Z1=sqrt(17), Z3=5
+        { r: 3, wl: 4, v1: 100, v3: 150 }, // Z1=5 -> I1=20; Z3=sqrt(9+144)=sqrt(153)
+        { r: 6, wl: 8, v1: 100, v3: 100 }, // Z1=10 -> I1=10
+        { r: 8, wl: 2, v1: 100, v3: 100 }, // Z3=sqrt(64+36)=10 -> I3=10
+        { r: 4, wl: 3, v1: 50, v3: 90 }    // Z1=5 -> I1=10
+      ];
+      const c = pick(cases);
+      const z1 = Math.sqrt(c.r * c.r + c.wl * c.wl);
+      const z3 = Math.sqrt(c.r * c.r + (3 * c.wl) * (3 * c.wl));
+      const i1 = c.v1 / z1;
+      const i3 = c.v3 / z3;
+      const iTotal = Math.sqrt(i1 * i1 + i3 * i3);
+      const wrongNo3 = Math.sqrt(i1 * i1 + Math.pow(c.v3 / z1, 2));
+      const wrongPeak = iTotal * Math.sqrt(2);
+      const { choices, answerIdx } = buildNumericChoices(iTotal, [
+        wrongNo3,
+        wrongPeak,
+        i1 + i3
+      ], 'A', 2);
+      return {
+        type: 'mcq',
+        text: `저항 R = ${c.r} [Ω], 기본파 유도리액턴스 ωL = ${c.wl} [Ω]인 RL 직렬회로에 비정현파 전압 v(t) = ${c.v1}√2 sin(ωt) + ${c.v3}√2 sin(3ωt) [V]를 인가할 때 흐르는 전류의 실효값은 약 몇 [A]인가?`,
+        choices,
+        answerIdx,
+        formula: `① 기본파: V₁ = ${c.v1}V, |Z₁| = √(${c.r}² + ${c.wl}²) = ${fmt(z1)}Ω  ⇒  I₁ = ${c.v1}/${fmt(z1)} = ${fmt(i1)} [A]\n② 제3고조파: V₃ = ${c.v3}V, |Z₃| = √(${c.r}² + (3×${c.wl})²) = ${fmt(z3)}Ω  ⇒  I₃ = ${c.v3}/${fmt(z3)} = ${fmt(i3)} [A]\n③ 전류 실효값 I = √(I₁² + I₃²) ≈ ${fmt(iTotal)} [A]`,
+        tip: `두 가지 함정: ① sin 앞의 ${c.v1}√2는 최대값이므로 실효값은 √2로 나눈 ${c.v1}V입니다. ② 제3고조파에서는 리액턴스가 3ωL = ${3 * c.wl}Ω이 됩니다!`
+      };
+    }
+  },
+  {
+    id: 'ck_block',
+    subj: 'circuit',
+    topic: '블록선도 폐루프 전달함수 [필수계산]',
+    theoryTitle: '부의 궤환(Negative Feedback) 폐루프 전달함수',
+    theoryFormula: '전향경로 전달함수 G(s), 궤환경로 전달함수 H(s)일 때:\n· 부(-)궤환: C(s)/R(s) = G(s) / [ 1 + G(s)·H(s) ]\n· 정(+)궤환: C(s)/R(s) = G(s) / [ 1 - G(s)·H(s) ]',
+    theoryDesc: '전기갤 공지글 필수 빈출 계산! 부궤환(-)은 분모 부호가 반대인 플러스(1 + GH), 정궤환(+)은 분모가 마이너스(1 - GH)가 됩니다.',
+    hint: '부(-)궤환 전달함수 M(s) = G / (1 + G·H)  — 분모의 부호가 + 임에 주의!',
+    gen() {
+      const g = pick([2, 4, 5, 10, 20]);
+      const h = pick([0.1, 0.2, 0.4, 0.5, 1]);
+      const isNeg = Math.random() < 0.75;
+      const denom = isNeg ? (1 + g * h) : Math.abs(1 - g * h) || 1;
+      if (!isNeg && 1 - g * h === 0) {
+        return this.gen();
+      }
+      const val = isNeg ? g / (1 + g * h) : g / (1 - g * h);
+      const wrongSign = isNeg && (1 - g * h > 0) ? g / (1 - g * h) : g * (1 + g * h);
+      const { choices, answerIdx } = buildNumericChoices(Math.abs(val), [
+        Math.abs(wrongSign),
+        g * h,
+        1 / (1 + g * h)
+      ], '', 2);
+      return {
+        type: 'mcq',
+        text: `전향경로 이득 G = ${g}, 궤환경로 이득 H = ${h}인 "${isNeg ? '부(-)궤환' : '정(+)궤환'}" 제어계의 전체 폐루프 전달함수 크기 |C/R|는 얼마인가?`,
+        choices,
+        answerIdx,
+        formula: `${isNeg ? '부(-)궤환이므로 분모는 1 + G·H' : '정(+)궤환이므로 분모는 1 - G·H'}:\nC/R = ${g} / (1 ${isNeg ? '+' : '-'} ${g}×${h}) = ${g} / ${fmt(isNeg ? 1 + g * h : 1 - g * h)} = ${fmt(Math.abs(val))}`,
+        tip: `피드백 합산점의 부호가 (-)이면 공식 분모는 (+), 합산점 부호가 (+)이면 공식 분모는 (-)로 항상 반대 부호가 들어갑니다!`
+      };
+    }
+  },
+  {
+    id: 'ck_inv_laplace',
+    subj: 'circuit',
+    topic: '라플라스 역변환(부분분수) [필수계산]',
+    theoryTitle: '라플라스 역변환과 부분분수 전개 (헤비사이드)',
+    theoryFormula: 'F(s) = K / [ (s + a)(s + b) ] = A/(s + a) + B/(s + b)\n· A = F(s)에서 (s+a) 가리고 s = -a 대입 = K / (b - a)\n· B = F(s)에서 (s+b) 가리고 s = -b 대입 = K / (a - b)\n⇒ f(t) = A·e⁻ᵃᵗ + B·e⁻ᵇᵗ',
+    theoryDesc: '전기갤 공지글 필수 빈출 계산! 손으로 가리고 s = -a를 대입하는 헤비사이드 부분분수법만 익히면 모든 역변환 문제가 15초 안에 풀립니다.',
+    hint: '(s+a)를 손으로 가리고 나머지 식에 s = -a 를 대입하면 e⁻ᵃᵗ 의 계수가 나옵니다!',
+    gen() {
+      const a = pick([1, 2, 3]);
+      const b = a + pick([1, 2, 3]);
+      const mult = pick([1, 2, 3, 4]);
+      const k = (b - a) * mult;
+      const cA = mult;
+      const cB = -mult;
+      const aTerm = cA === 1 ? `e⁻${a === 1 ? '' : a}ᵗ` : `${cA}e⁻${a === 1 ? '' : a}ᵗ`;
+      const bTerm = `${Math.abs(cB) === 1 ? '' : Math.abs(cB)}e⁻${b}ᵗ`;
+      const correctStr = `${aTerm} - ${bTerm}`;
+      const { choices, answerIdx } = buildTextChoices(correctStr, [
+        `${aTerm} + ${bTerm}`,
+        `${bTerm} - ${aTerm}`,
+        `${k}e⁻${a === 1 ? '' : a}ᵗ - ${k}e⁻${b}ᵗ`,
+        `eᵃᵗ - eᵇᵗ`
+      ]);
+      return {
+        type: 'mcq',
+        text: `F(s) = ${k} / [ (s + ${a})(s + ${b}) ] 를 라플라스 역변환하여 시간함수 f(t)를 구하면?`,
+        choices,
+        answerIdx,
+        formula: `F(s) = A/(s + ${a}) + B/(s + ${b})\n① A = [ ${k} / (s + ${b}) ]_(s=-${a}) = ${k} / (${b} - ${a}) = ${cA}\n② B = [ ${k} / (s + ${a}) ]_(s=-${b}) = ${k} / (-${b} + ${a}) = ${cB}\n∴ f(t) = ${correctStr}`,
+        tip: `(s + ${a}) 분모는 e⁻${a === 1 ? '' : a}ᵗ (지수에 마이너스!)로 역변환됩니다. t=0을 대입했을 때 f(0) = ${cA} - ${cA} = 0 이 되는지로 검산할 수도 있습니다!`
+      };
+    }
+  },
 
   // ==================== 5. 전기설비기술기준 KEC (kec) ====================
   {

@@ -1,10 +1,11 @@
-const CACHE_NAME = 'jeongigisa-cbt-v1';
-const ASSETS = [
+const CACHE_NAME = 'jeongigisa-7year-v2';
+const CORE_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './manifest.json',
   './icon.svg',
+  './past_exams_db.js',
   './data.js',
   './scratchpad.js',
   './app.js'
@@ -12,7 +13,7 @@ const ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS))
   );
   self.skipWaiting();
 });
