@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jeongigisa-7year-v3';
+const CACHE_NAME = 'jeongigisa-7year-v4';
 const CORE_ASSETS = [
   './',
   './index.html',

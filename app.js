@@ -104,6 +104,27 @@
 
   const pad = new Scratchpad('scratch-canvas', 'canvas-wrap');
 
+  // 텍스트 내 언더바(V_ab, R_th, a_z, ω_ns 등)를 실제 교과서 아래첨자(<sub>)로 변환
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  const MULTI_SUB_RE = /_(loss|side|peak|mech|target|test|max|rms|out|int|abs|old|new|cu2|cu1|dc|DC|LL|th|ab|bc|ca|aN|bN|cN|An|Bn|AA|AB|BA|dB|e1|e2)/g;
+  const PAREN_SUB_RE = /_\(([^()]{1,12})\)/g;
+  const SINGLE_SUB_RE = /_([A-Za-z0-9α-ωΑ-ΩφΣ])/g;
+  const SIMPLE_SUP_RE = /\^([A-Za-z0-9α-ωΑ-Ω+\-]{1,3})/g;
+
+  function formatMathHTML(str) {
+    return escapeHtml(str)
+      .replace(PAREN_SUB_RE, '<sub>($1)</sub>')
+      .replace(MULTI_SUB_RE, '<sub>$1</sub>')
+      .replace(SINGLE_SUB_RE, '<sub>$1</sub>')
+      .replace(SIMPLE_SUP_RE, '<sup>$1</sup>');
+  }
+
   // =========================================================================
   // iPadOS Safari 확대(핀치 줌·더블탭 줌) 완전 차단 & 손바닥 오터치 방지 가드
   // =========================================================================
@@ -337,7 +358,7 @@
     document.getElementById('past-subj-tag').textContent = SUBJ_META[q.subj]?.label || q.subj;
     document.getElementById('past-qnum-tag').textContent = `${q.qnum}번`;
     document.getElementById('past-prekec-warn').classList.toggle('hidden', !q.preKec);
-    document.getElementById('past-q-text').textContent = q.text;
+    document.getElementById('past-q-text').innerHTML = formatMathHTML(q.text);
 
     renderImageList(document.getElementById('past-q-images'), q.qImages);
 
@@ -381,7 +402,7 @@
 
       if (cObj.text) {
         const txtSpan = document.createElement('span');
-        txtSpan.textContent = cObj.text;
+        txtSpan.innerHTML = formatMathHTML(cObj.text);
         btn.appendChild(txtSpan);
       }
 
@@ -419,7 +440,7 @@
     const solExp = document.getElementById('past-solution-exp');
     const solStatus = document.getElementById('past-solution-status');
 
-    solExp.textContent = q.exp || '등록된 텍스트 해설이 없습니다.';
+    solExp.innerHTML = formatMathHTML(q.exp || '등록된 텍스트 해설이 없습니다.');
     renderImageList(document.getElementById('past-exp-images'), q.expImages);
 
     if (isMundap) {
