@@ -1,0 +1,19 @@
+{
+  "name": "전기기사 필기 동적 CBT & 공식노트",
+  "short_name": "전기기사CBT",
+  "description": "아이패드·애플펜슬 최적화 전기기사 필기 5과목 이론 요약 및 숫자 변형 CBT",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f8fafc",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

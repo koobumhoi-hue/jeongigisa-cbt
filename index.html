@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="전기기사CBT" />
+  <meta name="theme-color" content="#2563eb" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+  <title>전기기사 필기 동적 CBT & 공식노트</title>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sticky Top Navigation -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-icon">⚡</span>
+        <span>전기기사 필기 CBT</span>
+      </div>
+
+      <nav class="mode-nav" aria-label="학습 모드 전환">
+        <button class="mode-btn active" data-view="cbt">✍️ 동적 문제풀이</button>
+        <button class="mode-btn" data-view="theory">📖 핵심 이론·공식</button>
+        <button class="mode-btn" data-view="ox">⚡ KEC 1분 OX</button>
+        <button class="mode-btn" data-view="wrong">
+          📌 오답·북마크 <span id="wrong-badge" class="badge-pill hidden">0</span>
+        </button>
+      </nav>
+
+      <div class="top-actions">
+        <button id="layout-btn" class="icon-btn" title="연습장 배치 변경">🖊️ 연습장: 우측</button>
+        <button id="theme-btn" class="icon-btn" title="다크 모드 전환">🌙</button>
+      </div>
+    </header>
+
+    <!-- Subject Filter Bar -->
+    <div id="subject-bar" class="subject-bar">
+      <div class="subject-pills" id="subject-pills">
+        <button class="subj-btn active" data-subj="all">5과목 전체</button>
+        <button class="subj-btn" data-subj="em">1. 전자기학</button>
+        <button class="subj-btn" data-subj="power">2. 전력공학</button>
+        <button class="subj-btn" data-subj="machine">3. 전기기기</button>
+        <button class="subj-btn" data-subj="circuit">4. 회로·제어</button>
+        <button class="subj-btn" data-subj="kec">5. KEC 규정</button>
+      </div>
+      <div id="stats-chip" class="stats-chip">오늘 정답률: 0 / 0 (0%)</div>
+    </div>
+
+    <!-- Main CBT + Apple Pencil Scratchpad View -->
+    <main id="view-cbt" class="workspace">
+      <!-- Left: Dynamic Problem Card -->
+      <section class="card">
+        <div class="problem-header">
+          <div class="tag-group">
+            <span id="q-subj-tag" class="subj-tag">회로·제어</span>
+            <span id="q-topic-tag" class="level-tag">테브난 정리</span>
+          </div>
+          <div class="problem-controls">
+            <button id="bookmark-btn" class="btn-secondary" title="북마크에 저장">☆ 저장</button>
+            <button id="hint-btn" class="btn-secondary">💡 공식 힌트</button>
+            <button id="same-type-btn" class="btn-secondary">같은 유형 숫자만 변경 ↻</button>
+            <button id="next-q-btn" class="btn-primary">새 문제 →</button>
+          </div>
+        </div>
+
+        <div class="problem-body">
+          <div class="question-row">
+            <p id="q-text" class="question-text"></p>
+            <div id="q-diagram" class="diagram-box hidden"></div>
+          </div>
+
+          <!-- Pre-solve Formula Hint for Theory Learners -->
+          <div id="hint-drawer" class="hint-drawer hidden">
+            <div class="hint-title">📖 적용 공식 & 개념 힌트 (연습장에 대입해 보세요!)</div>
+            <div id="hint-content"></div>
+          </div>
+
+          <!-- Multiple Choice / OX Buttons -->
+          <div id="choices-grid" class="choices-grid"></div>
+
+          <!-- Step-by-Step Explanation -->
+          <div id="solution-box" class="solution-box hidden">
+            <div class="solution-banner">
+              <span id="solution-status" class="status-label"></span>
+              <div style="display:flex; gap:6px;">
+                <button id="sol-retry-btn" class="btn-secondary">이 공식 숫자 바꿔 한 번 더 ↻</button>
+                <button id="sol-next-btn" class="btn-primary">다음 문제 →</button>
+              </div>
+            </div>
+            <pre id="solution-formula" class="formula-pre"></pre>
+            <div id="solution-tip" class="tip-box"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right / Bottom: Apple Pencil Calculation Scratchpad -->
+      <section class="card scratchpad-card" id="scratchpad-card">
+        <div class="pad-toolbar">
+          <div class="pad-tools-left">
+            <button class="color-dot active" data-color="ink" style="background:#1e293b;" title="기본 펜"></button>
+            <button class="color-dot" data-color="#2563eb" style="background:#2563eb;" title="파란 펜"></button>
+            <button class="color-dot" data-color="#dc2626" style="background:#dc2626;" title="빨간 펜"></button>
+            <button id="eraser-btn" class="pad-btn">지우개</button>
+            <button id="undo-btn" class="pad-btn">↩ 실행취소</button>
+          </div>
+          <div class="pad-tools-right">
+            <button id="pencil-only-btn" class="pad-btn" title="켜면 손바닥 터치를 무시하고 애플펜슬만 인식합니다">✏️ 펜슬전용: 자동</button>
+            <button id="grid-toggle-btn" class="pad-btn active">모눈</button>
+            <button id="auto-clear-btn" class="pad-btn active" title="새 문제로 넘어갈 때 연습장 자동 지우기">자동지움</button>
+            <button id="clear-pad-btn" class="pad-btn">전체 지우기</button>
+          </div>
+        </div>
+
+        <div id="canvas-wrap" class="canvas-wrap grid-bg">
+          <canvas id="scratch-canvas"></canvas>
+          <span class="canvas-watermark">애플펜슬 또는 손가락으로 공식을 적으며 계산하세요</span>
+        </div>
+      </section>
+    </main>
+
+    <!-- Theory & Formula Summary View -->
+    <main id="view-theory" class="single-pane hidden">
+      <div class="card" style="padding:14px 18px;">
+        <strong>📖 필기 5과목 핵심 이론 & 공식 요약집</strong>
+        <span style="color:var(--text-muted); font-size:13.5px; margin-left:8px;">
+          이론 1회독 중 꼭 외워야 할 핵심 공식입니다. 각 카드의 버튼을 누르면 해당 공식의 숫자 변형 문제를 바로 연습할 수 있습니다.
+        </span>
+      </div>
+      <div id="theory-grid" class="theory-grid"></div>
+    </main>
+
+    <!-- Wrong Answer & Bookmark Notebook View -->
+    <main id="view-wrong" class="single-pane hidden">
+      <div class="card" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:14px 18px;">
+        <div>
+          <strong>📌 오답노트 & 저장한 문제</strong>
+          <span style="color:var(--text-muted); font-size:13.5px; margin-left:8px;">
+            틀렸거나 별표(☆)로 저장한 유형입니다. '숫자 바꿔 다시 풀기'로 완벽히 이해했는지 점검하세요.
+          </span>
+        </div>
+        <button id="clear-wrong-btn" class="btn-secondary">기록 비우기</button>
+      </div>
+      <div id="wrong-list" style="display:flex; flex-direction:column; gap:12px;"></div>
+    </main>
+  </div>
+
+  <script src="./data.js"></script>
+  <script src="./scratchpad.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
