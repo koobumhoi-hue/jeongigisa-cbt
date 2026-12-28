@@ -30,9 +30,16 @@
     { id: 'fin_5d', label: '[파이널 · 5일] 전 과목 오답 + 최신 CBT 복원 총정리' }
   ];
 
-  const DB = window.PAST_EXAMS_DB || { exams: [], questions: [] };
+  const DB = window.PAST_EXAMS_DB || { exams: [], questions: [], topics: [] };
   const QUESTION_MAP = new Map();
   DB.questions.forEach((q) => QUESTION_MAP.set(q.id, q));
+  const TOPIC_MAP = new Map();
+  (DB.topics || []).forEach((t) => TOPIC_MAP.set(t.id, t));
+
+  function starsStr(n) {
+    const s = Math.max(1, Math.min(5, Number(n) || 3));
+    return '★'.repeat(s) + '☆'.repeat(5 - s);
+  }
 
   function defaultState() {
     return {
@@ -41,6 +48,8 @@
       palmLockAll: false, // true면 버튼 클릭도 애플펜슬로만 가능(손바닥 오터치 100% 차단)
       pastSubmode: 'solve', // 'solve' | 'mundap'
       examScope: '7y',
+      freqFilter: 'all', // 'all' | 'rep2' | 'rep3' | 'star5'
+      orderMode: 'random', // 'random' | 'freq' | 'seq'
       randomOrder: true,
       shuffleChoices: true,
       hidePreKec: true,
@@ -176,9 +185,10 @@
     }
   }, true);
 
-  let currentView = 'past'; // 'past' | 'cbt' | 'ox' | 'theory' | 'wrong' | 'stats'
+  let currentView = 'past'; // 'past' | 'freq' | 'cbt' | 'ox' | 'theory' | 'wrong' | 'stats'
   let currentSubj = 'all';
   let searchQuery = '';
+  let activeTopicId = null; // 특정 빈출 유형 몰아풀기 필터
 
   // Past Exam Deck State
   let filteredDeck = [];
@@ -260,11 +270,22 @@
 
   function rebuildPastDeck(preserveCurrentId = null) {
     const kw = searchQuery.trim().toLowerCase();
-    // Total matching scope/subject/preKec/keyword BEFORE X-elimination
+    // Migrate legacy randomOrder boolean to 3-way orderMode
+    if (!state.orderMode) {
+      state.orderMode = state.randomOrder ? 'random' : 'seq';
+    }
+
     const baseMatches = DB.questions.filter((q) => {
       if (!matchesScope(q)) return false;
       if (currentSubj !== 'all' && q.subj !== currentSubj) return false;
       if (state.hidePreKec && q.preKec && !state.examScope.startsWith('exam:')) return false;
+      if (activeTopicId && q.topicId !== activeTopicId) return false;
+      if (state.freqFilter === 'rep2' && (q.repeatCount || 1) < 2) return false;
+      if (state.freqFilter === 'rep3' && (q.repeatCount || 1) < 3) return false;
+      if (state.freqFilter === 'star5') {
+        const tm = TOPIC_MAP.get(q.topicId);
+        if (!tm || tm.stars < 5) return false;
+      }
       if (kw) {
         const hay = (q.text + ' ' + q.choices.join(' ') + ' ' + q.exp).toLowerCase();
         if (!hay.includes(kw)) return false;
@@ -274,15 +295,36 @@
 
     const activePool = baseMatches.filter((q) => !state.eliminatedIds[q.id]);
 
-    if (state.randomOrder) {
+    if (state.orderMode === 'random') {
       filteredDeck = shuffle(activePool);
+    } else if (state.orderMode === 'freq') {
+      // 가장 많이 반복 출제된 문제부터 순서대로 정렬!
+      filteredDeck = [...activePool].sort((a, b) => {
+        const ra = a.repeatCount || 1;
+        const rb = b.repeatCount || 1;
+        if (rb !== ra) return rb - ra;
+        const ta = TOPIC_MAP.get(a.topicId)?.count7y || 0;
+        const tb = TOPIC_MAP.get(b.topicId)?.count7y || 0;
+        if (tb !== ta) return tb - ta;
+        return b.year - a.year;
+      });
     } else {
-      // Newest exam first when browsing multi-exam, or Q1..Q100 within single exam
       filteredDeck = [...activePool].sort((a, b) => {
         if (a.year !== b.year) return b.year - a.year;
         if (a.examId !== b.examId) return b.examId.localeCompare(a.examId);
         return a.qnum - b.qnum;
       });
+    }
+
+    // Active topic filter banner
+    const topicBanner = document.getElementById('active-topic-banner');
+    if (activeTopicId && TOPIC_MAP.get(activeTopicId)) {
+      const tm = TOPIC_MAP.get(activeTopicId);
+      document.getElementById('active-topic-text').textContent =
+        `🔥 선택된 빈출 유형: [${starsStr(tm.stars)}] ${tm.title} (남은 ${activePool.length} / ${baseMatches.length}문항)`;
+      topicBanner.classList.remove('hidden');
+    } else {
+      topicBanner.classList.add('hidden');
     }
 
     if (preserveCurrentId) {
@@ -359,6 +401,37 @@
     document.getElementById('past-qnum-tag').textContent = `${q.qnum}번`;
     document.getElementById('past-prekec-warn').classList.toggle('hidden', !q.preKec);
     document.getElementById('past-q-text').innerHTML = formatMathHTML(q.text);
+
+    // 빈출 횟수 배지 & 세부 유형 배지 표시 (전기기사닷컴 스타일!)
+    const rep = q.repeatCount || 1;
+    const freqBadge = document.getElementById('past-freq-badge');
+    if (rep >= 3) {
+      freqBadge.textContent = `🔥🔥 10년간 ${rep}회 반복출제`;
+      freqBadge.className = 'freq-badge';
+    } else if (rep === 2) {
+      freqBadge.textContent = `🔥 10년간 2회 출제`;
+      freqBadge.className = 'freq-badge';
+    } else {
+      freqBadge.textContent = `단독 기출(1회)`;
+      freqBadge.className = 'freq-badge low';
+    }
+
+    const tm = TOPIC_MAP.get(q.topicId);
+    const topicChip = document.getElementById('past-topic-chip');
+    if (tm) {
+      topicChip.textContent = `${'★'.repeat(tm.stars)} ${tm.title.split('·')[0].trim()}`;
+      topicChip.classList.remove('hidden');
+      topicChip.onclick = () => {
+        if (activeTopicId === tm.id) {
+          activeTopicId = null;
+        } else {
+          activeTopicId = tm.id;
+        }
+        rebuildPastDeck(q.id);
+      };
+    } else {
+      topicChip.classList.add('hidden');
+    }
 
     renderImageList(document.getElementById('past-q-images'), q.qImages);
 
@@ -440,8 +513,40 @@
     const solExp = document.getElementById('past-solution-exp');
     const solStatus = document.getElementById('past-solution-status');
 
+    const topicTipEl = document.getElementById('past-topic-tip');
+    if (tm) {
+      const repInfo = (q.repeatExams && q.repeatExams.length > 1)
+        ? `\n📅 유사 문제 출제 회차: ${q.repeatExams.join(', ')}회`
+        : '';
+      topicTipEl.textContent = `📌 [${tm.title} · 7개년 ${tm.count7y}문항 출제]\n${tm.tip}${repInfo}`;
+      topicTipEl.classList.remove('hidden');
+    } else {
+      topicTipEl.classList.add('hidden');
+    }
+
     solExp.innerHTML = formatMathHTML(q.exp || '등록된 텍스트 해설이 없습니다.');
     renderImageList(document.getElementById('past-exp-images'), q.expImages);
+
+    // 쌍둥이 유사 기출 바로 비교 버튼들
+    const twinsBox = document.getElementById('past-twins-box');
+    const twinQs = (q.twins || []).map((tid) => QUESTION_MAP.get(tid)).filter(Boolean);
+    if (twinQs.length > 0) {
+      twinsBox.innerHTML = `<div class="twins-title">🔁 거의 똑같이 반복 출제된 쌍둥이 기출 (${twinQs.length}건 — 터치해 바로 비교)</div><div class="twins-list"></div>`;
+      const tList = twinsBox.querySelector('.twins-list');
+      twinQs.forEach((tq) => {
+        const b = document.createElement('button');
+        b.className = 'twin-pill';
+        b.textContent = `${tq.examTitle} ${tq.qnum}번 보기 →`;
+        b.addEventListener('click', () => {
+          if (currentPastQ) pastHistory.push(currentPastQ.id);
+          showPastQuestion(tq);
+        });
+        tList.appendChild(b);
+      });
+      twinsBox.classList.remove('hidden');
+    } else {
+      twinsBox.classList.add('hidden');
+    }
 
     if (isMundap) {
       mundapBar.classList.remove('hidden');
@@ -648,6 +753,71 @@
   }
 
   // =========================================================================
+  // Frequent Archetype Ranking Rendering (전기기사닷컴 스타일 빈출 순서 학습)
+  function renderFreqRanking() {
+    const grid = document.getElementById('freq-grid');
+    grid.innerHTML = '';
+
+    let topics = [...(DB.topics || [])];
+    if (currentSubj !== 'all') {
+      topics = topics.filter((t) => t.subj === currentSubj);
+      topics.sort((a, b) => a.rank - b.rank);
+    } else {
+      // 전 과목일 때는 출제 문항 수 내림차순으로 전체 TOP 랭킹 표시!
+      topics.sort((a, b) => (a.id.endsWith('_general') ? 1 : 0) - (b.id.endsWith('_general') ? 1 : 0) || (b.count7y - a.count7y));
+    }
+
+    topics.forEach((t, idx) => {
+      const pool = DB.questions.filter((q) => q.topicId === t.id && matchesScope(q) && !(state.hidePreKec && q.preKec));
+      const elim = pool.filter((q) => state.eliminatedIds[q.id]).length;
+      const remain = pool.length - elim;
+      const pct = pool.length > 0 ? Math.round((elim / pool.length) * 100) : 0;
+
+      const card = document.createElement('article');
+      card.className = 'theory-card';
+      card.innerHTML = `
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span class="subj-tag">${SUBJ_META[t.subj]?.label || t.subj} · 빈출 ${idx + 1}위</span>
+            <span class="stars-gold" title="7개년 출제 비중 ${t.sharePct}%">${starsStr(t.stars)}</span>
+          </div>
+          <h3 style="margin:8px 0 6px; line-height:1.4;">${t.title}</h3>
+          <div style="font-size:12.5px; font-weight:700; color:var(--primary-text); margin-bottom:8px;">
+            📊 최신 7개년 ${t.count7y}문항 출제 (과목 비중 ${t.sharePct}%) · 남은 문제 ${remain}/${pool.length}
+          </div>
+          <div class="prog-track">
+            <div class="prog-fill" style="width:${pct}%;"></div>
+          </div>
+          <div class="tip-box" style="margin-top:8px; font-size:13px;">${t.tip}</div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <button class="btn-primary start-topic-solve">🎯 실전 몰아풀기</button>
+          <button class="btn-secondary start-topic-mundap">🖍️ 문답 눈바르기</button>
+        </div>
+      `;
+
+      card.querySelector('.start-topic-solve').addEventListener('click', () => {
+        activeTopicId = t.id;
+        state.pastSubmode = 'solve';
+        state.orderMode = 'freq';
+        saveState();
+        syncPastControlStates();
+        switchView('past');
+      });
+
+      card.querySelector('.start-topic-mundap').addEventListener('click', () => {
+        activeTopicId = t.id;
+        state.pastSubmode = 'mundap';
+        state.orderMode = 'freq';
+        saveState();
+        syncPastControlStates();
+        switchView('past');
+      });
+
+      grid.appendChild(card);
+    });
+  }
+
   // Theory Cards, Wrong Notebook & 3-2-1-5 Progress Dashboard
   // =========================================================================
   function renderTheoryCards() {
@@ -854,6 +1024,7 @@
     document.getElementById('view-workspace').classList.toggle('hidden', !inWorkspace);
     document.getElementById('card-past').classList.toggle('hidden', view !== 'past');
     document.getElementById('card-dynamic').classList.toggle('hidden', !(view === 'cbt' || view === 'ox'));
+    document.getElementById('view-freq').classList.toggle('hidden', view !== 'freq');
     document.getElementById('view-theory').classList.toggle('hidden', view !== 'theory');
     document.getElementById('view-wrong').classList.toggle('hidden', view !== 'wrong');
     document.getElementById('view-stats').classList.toggle('hidden', view !== 'stats');
@@ -865,6 +1036,8 @@
       rebuildPastDeck(specificPastQ ? specificPastQ.id : (currentPastQ ? currentPastQ.id : null));
       showPastQuestion(specificPastQ);
       requestAnimationFrame(() => pad.redraw());
+    } else if (view === 'freq') {
+      renderFreqRanking();
     } else if (view === 'cbt' || view === 'ox') {
       loadDynamicQuestion(specificGen);
       requestAnimationFrame(() => pad.redraw());
@@ -888,8 +1061,13 @@
     btn.addEventListener('click', () => {
       selectSubjectFilter(btn.dataset.subj);
       if (currentView === 'past') {
+        if (activeTopicId && TOPIC_MAP.get(activeTopicId)?.subj !== currentSubj && currentSubj !== 'all') {
+          activeTopicId = null;
+        }
         rebuildPastDeck();
         showPastQuestion();
+      } else if (currentView === 'freq') {
+        renderFreqRanking();
       } else if (currentView === 'cbt') {
         loadDynamicQuestion();
       } else if (currentView === 'theory') {
@@ -905,10 +1083,20 @@
     document.getElementById('submode-solve').classList.toggle('active', state.pastSubmode === 'solve');
     document.getElementById('submode-mundap').classList.toggle('active', state.pastSubmode === 'mundap');
     document.getElementById('exam-scope-select').value = state.examScope;
+    document.getElementById('freq-filter-select').value = state.freqFilter || 'all';
 
+    if (!state.orderMode) state.orderMode = state.randomOrder ? 'random' : 'seq';
     const orderBtn = document.getElementById('order-btn');
-    orderBtn.textContent = state.randomOrder ? '🔀 랜덤' : '🔢 번호순';
-    orderBtn.classList.toggle('active', state.randomOrder);
+    if (state.orderMode === 'random') {
+      orderBtn.textContent = '🔀 랜덤순';
+      orderBtn.classList.add('active');
+    } else if (state.orderMode === 'freq') {
+      orderBtn.textContent = '🔥 다빈출순';
+      orderBtn.classList.add('active');
+    } else {
+      orderBtn.textContent = '🔢 번호순';
+      orderBtn.classList.remove('active');
+    }
 
     const shufBtn = document.getElementById('shuffle-choices-btn');
     shufBtn.textContent = state.shuffleChoices ? '선지셔플 ON' : '선지셔플 OFF';
@@ -935,9 +1123,8 @@
 
   document.getElementById('exam-scope-select').addEventListener('change', (e) => {
     state.examScope = e.target.value;
-    // When choosing a specific single exam, automatically switch to sequential 1..100 order!
     if (state.examScope.startsWith('exam:')) {
-      state.randomOrder = false;
+      state.orderMode = 'seq';
     }
     saveState();
     syncPastControlStates();
@@ -945,8 +1132,24 @@
     showPastQuestion();
   });
 
+  document.getElementById('freq-filter-select').addEventListener('change', (e) => {
+    state.freqFilter = e.target.value;
+    saveState();
+    syncPastControlStates();
+    rebuildPastDeck();
+    showPastQuestion();
+  });
+
+  document.getElementById('clear-topic-btn').addEventListener('click', () => {
+    activeTopicId = null;
+    rebuildPastDeck();
+    showPastQuestion();
+  });
+
   document.getElementById('order-btn').addEventListener('click', () => {
-    state.randomOrder = !state.randomOrder;
+    const modes = ['random', 'freq', 'seq'];
+    const cur = state.orderMode || 'random';
+    state.orderMode = modes[(modes.indexOf(cur) + 1) % modes.length];
     saveState();
     syncPastControlStates();
     rebuildPastDeck();

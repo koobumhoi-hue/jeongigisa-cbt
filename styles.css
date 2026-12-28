@@ -944,6 +944,102 @@ sub, sup {
 sub { bottom: -0.22em; }
 sup { top: -0.38em; }
 
+.freq-badge {
+  background: #fff1f2;
+  color: #e11d48;
+  border: 1px solid #fecdd3;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 7px;
+}
+
+.freq-badge.low {
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  border-color: var(--border);
+  font-weight: 600;
+}
+
+[data-theme="dark"] .freq-badge:not(.low) {
+  background: rgba(244, 63, 94, 0.18);
+  color: #fda4af;
+  border-color: rgba(244, 63, 94, 0.35);
+}
+
+.topic-chip {
+  background: var(--surface-alt);
+  color: var(--text);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 7px;
+}
+
+.topic-chip:hover {
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
+
+.topic-filter-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary);
+  color: var(--primary-text);
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.twins-box {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.twins-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--primary-text);
+}
+
+.twins-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.twin-pill {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.twin-pill:hover {
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
+
+.stars-gold {
+  color: #eab308;
+  letter-spacing: 1px;
+  font-weight: 800;
+}
+
 .hidden {
   display: none !important;
 }

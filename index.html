@@ -25,6 +25,7 @@
 
       <nav class="mode-nav" aria-label="학습 모드 전환">
         <button class="mode-btn active" data-view="past">📚 7개년 기출</button>
+        <button class="mode-btn" data-view="freq">🔥 빈출유형 랭킹</button>
         <button class="mode-btn" data-view="cbt">🔢 필수계산 변형</button>
         <button class="mode-btn" data-view="ox">⚡ KEC OX</button>
         <button class="mode-btn" data-view="theory">📖 공식집</button>
@@ -74,7 +75,14 @@
               <optgroup label="── 개별 회차 선택 (1~100번 모의/순차) ──" id="exam-optgroup"></optgroup>
             </select>
 
-            <button id="order-btn" class="chip-toggle active" title="랜덤 추출 또는 번호순 전환">🔀 랜덤</button>
+            <select id="freq-filter-select" class="select-box" aria-label="빈출도 필터">
+              <option value="all">빈출도: 전체 문항</option>
+              <option value="rep2">🔥 반복 기출만 (10년간 2회+ 출제)</option>
+              <option value="rep3">🔥🔥 초빈출 기출만 (10년간 3회+ 출제)</option>
+              <option value="star5">⭐ 5성급(★★★★★) 최빈출 유형만</option>
+            </select>
+
+            <button id="order-btn" class="chip-toggle active" title="랜덤 / 다빈출순 / 번호순 전환">🔀 랜덤</button>
             <button id="shuffle-choices-btn" class="chip-toggle active" title="번호로 답 외움 방지용 보기 순서 섞기">선지셔플 ON</button>
             <button id="hide-prekec-btn" class="chip-toggle active" title="2020년 이전 폐지된 구 판단기준 법규 문제 자동 제외">구법규 제외 ON</button>
           </div>
@@ -82,6 +90,11 @@
           <div class="search-row">
             <input id="search-input" type="search" class="search-input" placeholder="기출 키워드 검색 (예: 섹셔널라이저, 부흐홀츠, 루스, 페란티, 단권변압기...)" />
             <span id="pool-counter" class="pool-counter">남은 문제 0 / 0</span>
+          </div>
+
+          <div id="active-topic-banner" class="topic-filter-banner hidden">
+            <span id="active-topic-text"></span>
+            <button id="clear-topic-btn" class="pad-btn">✕ 유형 필터 해제</button>
           </div>
         </div>
 
@@ -94,6 +107,8 @@
               <span id="past-exam-tag" class="exam-badge">2026년 2회 (CBT)</span>
               <span id="past-subj-tag" class="subj-tag">회로·제어</span>
               <span id="past-qnum-tag" class="level-tag">61번</span>
+              <span id="past-freq-badge" class="freq-badge">🔥 5회 출제</span>
+              <button id="past-topic-chip" class="topic-chip" title="클릭하면 이 유형의 출제 포인트와 모아풀기를 봅니다"></button>
               <span id="past-prekec-warn" class="warn-badge hidden">⚠️ 구 판단기준(KEC 이전)</span>
             </div>
             <div class="problem-controls">
@@ -127,8 +142,10 @@
                 <button id="past-sol-next-btn" class="btn-primary">다음 문제 ▶</button>
               </div>
             </div>
+            <div id="past-topic-tip" class="tip-box"></div>
             <pre id="past-solution-exp" class="formula-pre"></pre>
             <div id="past-exp-images" class="q-img-list hidden"></div>
+            <div id="past-twins-box" class="twins-box hidden"></div>
           </div>
         </div>
       </section>
@@ -198,6 +215,19 @@
           <span class="canvas-watermark">애플펜슬 계산 연습장 (손바닥 팜리젝션 지원)</span>
         </div>
       </section>
+    </main>
+
+    <!-- Frequent Archetypes Ranking View (전기기사닷컴 스타일 빈출 유형 순서 학습) -->
+    <main id="view-freq" class="single-pane hidden">
+      <div class="card" style="padding:14px 18px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+        <div>
+          <strong>🔥 10년 기출 분석 · 빈출 유형 TOP 랭킹 (전기기사닷컴 스타일)</strong>
+          <p style="margin:4px 0 0; color:var(--text-muted); font-size:13.5px;">
+            실제 기출 3,200문항을 분석해 <strong>가장 많이 출제된 유형 순서대로</strong> 별점(★1~★5)과 출제 포인트를 정리했습니다. 한 유형씩 몰아서 문답·소거하면 암기 속도가 3배 빨라집니다!
+          </p>
+        </div>
+      </div>
+      <div id="freq-grid" class="theory-grid"></div>
     </main>
 
     <!-- Theory & Formula Summary View -->
